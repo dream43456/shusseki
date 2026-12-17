@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- ホーム画面に追加したときの設定（アイコン・名前・全画面表示） -->
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-512.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="出席ジャンプ">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#111111">
+<title>出席ジャンプ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--grey:light-dark(#767676,#9a9a9a);--soft:light-dark(#f1f1f1,#1c1c1c);--line:light-dark(#111,#f2f2f2);--red:#e4002b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,"Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip}
+main{max-width:520px;margin:0 auto;padding:calc(28px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left))}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:4px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+header{border-top:6px solid var(--line);padding-top:14px}
+#undoTerm{min-height:44px;padding:0 14px;border:2px solid var(--line);background:transparent;font-size:14px;font-weight:600}
+h1{font:800 34px/1.05 Archivo,sans-serif;font-stretch:112%;margin:0}
+header p{margin:6px 0 0;color:var(--grey);font-size:15px}
+</style>
+<header>
+  <h1>出席ジャンプ</h1>
+  <p>教室番号を入れて、出席ページを開く</p>
+</header>
+
+<style>
+form{margin-top:28px}
+label{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
+#room{width:100%;font:800 64px/1 Archivo,sans-serif;font-stretch:112%;letter-spacing:.04em;padding:10px 12px;border:3px solid var(--line);border-radius:0;background:transparent}
+#room:focus{outline:4px solid var(--red);outline-offset:2px}
+#room::placeholder{font:400 20px/1 "Hiragino Sans","Noto Sans JP",sans-serif;color:var(--grey);opacity:.7;letter-spacing:0;vertical-align:middle}
+#chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#chips span{font-size:13px;color:var(--grey);align-self:center}
+#chips button{min-height:44px;padding:4px 14px;border:2px solid var(--line);background:transparent;font-weight:600;font-size:15px}
+#chips small{font-weight:400;color:var(--grey);margin-left:6px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:14px}
+#go{display:flex;align-items:center;justify-content:center;min-height:60px;background:var(--red);color:#fff;font-weight:800;font-size:20px;text-decoration:none}
+#go[aria-disabled=true]{background:var(--grey);pointer-events:none}
+#go:focus-visible{outline-color:var(--line)}
+#addBtn{min-height:60px;padding:0 16px;border:3px solid var(--line);background:transparent;font-weight:800;font-size:15px}
+#addBtn:disabled{opacity:.4;cursor:default}
+#url{margin:10px 0 0;font-size:13px;color:var(--grey);overflow-wrap:anywhere}
+#msg{margin:6px 0 0;font-size:14px;color:var(--red);min-height:1.4em}
+</style>
+<form id="f">
+  <label for="room">教室番号</label>
+  <input id="room" inputmode="numeric" autocomplete="off" placeholder="教室番号を入力してください" maxlength="6">
+  <div id="chips"></div>
+  <div class="row">
+    <a id="go" href="#" aria-disabled="true">出席ページを開く →</a>
+    <button type="button" id="addBtn" disabled>＋ 時間割に登録</button>
+  </div>
+  <p id="url"></p>
+  <p id="msg" role="status"></p>
+  <button type="button" id="undoTerm" hidden>前の学期の時間割に戻す</button>
+</form>
+
+<style>
+#panel{border:3px solid var(--line);padding:16px;margin-top:4px;background:var(--soft)}
+#panel h3{margin:0 0 12px;font-size:17px}
+.fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.fields .wide{grid-column:1/-1}
+.fields select,.fields input{width:100%;min-height:48px;padding:8px 10px;font-size:16px;border:2px solid var(--line);border-radius:0;background:var(--bg)}
+.btns{display:flex;gap:8px;margin-top:14px}
+.btns button{flex:1;min-height:48px;font-weight:800;border:2px solid var(--line);background:transparent}
+#save{background:var(--line);color:var(--bg)}
+</style>
+<div id="panel" hidden>
+  <h3 id="panelTitle">時間割に登録</h3>
+  <div class="fields">
+    <div class="wide"><label for="pday">曜日</label><select id="pday"></select></div>
+    <div><label for="pstart">はじまり</label><select id="pstart"></select></div>
+    <div><label for="pend">おわり</label><select id="pend"></select></div>
+    <div class="wide"><label for="pname">授業名（空欄でOK）</label><input id="pname" autocomplete="off" list="names" placeholder="空欄なら教室番号だけ表示"><datalist id="names"></datalist></div>
+  </div>
+  <div class="btns"><button type="button" id="cancel">やめる</button><button type="button" id="save">登録する</button></div>
+</div>
+
+<style>
+section{margin-top:28px;border-top:2px solid var(--line);padding-top:12px}
+.head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+h2{font-size:14px;font-weight:600;margin:0}
+#term{color:var(--red);margin-left:4px}
+#edit{min-height:36px;padding:0 12px;border:2px solid var(--line);background:transparent;font-size:14px;font-weight:600}
+#edit[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+#days{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:2px solid var(--line)}
+#days button{min-height:48px;border:0;border-left:2px solid var(--line);background:transparent;font-weight:800;font-size:17px;position:relative}
+#days button:first-child{border-left:0}
+#days button[aria-selected=true]{background:var(--line);color:var(--bg)}
+#days button.today::after{content:"";position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--red)}
+#list{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+#list li{display:grid;grid-template-columns:minmax(0,1fr) auto;border:2px solid var(--line)}
+#list a{display:grid;grid-template-columns:4.8em minmax(0,1fr);align-items:center;gap:10px;min-height:64px;padding:8px 12px;color:var(--ink);text-decoration:none}
+#list .p{font-weight:800;font-size:15px;color:var(--red)}
+#list .r{display:block;font:800 26px/1.1 Archivo,sans-serif;font-stretch:112%}
+#list .n{display:block;font-size:14px;color:var(--grey);overflow-wrap:anywhere}
+#list label{display:grid;grid-template-columns:28px 4.8em minmax(0,1fr);align-items:center;gap:10px;min-height:64px;padding:8px 12px;cursor:pointer;grid-column:1/-1}
+#list input{width:24px;height:24px;accent-color:var(--red);margin:0}
+#list li:has(input:checked){border-color:var(--red);outline:2px solid var(--red)}
+#bulk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px;margin-top:10px}
+#bulk button{min-height:48px;border:2px solid var(--line);background:transparent;font-weight:800;font-size:15px}
+#delSel{background:var(--red)!important;border-color:var(--red)!important;color:#fff}
+#delSel:disabled{opacity:.4}
+#hint{margin:8px 0 0;font-size:13px;color:var(--grey)}
+#empty{color:var(--grey);font-size:14px;margin:10px 0 0;padding:16px;border:2px dashed var(--grey)}
+</style>
+<section>
+  <div class="head">
+    <h2>時間割<span id="term"></span>（タップで開く）</h2>
+    <button type="button" id="edit" aria-pressed="false">編集</button>
+  </div>
+  <div id="days" role="tablist"></div>
+  <ul id="list"></ul>
+  <p id="empty" hidden></p>
+  <div id="bulkBox" hidden>
+    <p id="hint">消したい授業にチェックを入れてください。ほかの曜日に切りかえても選んだものは残ります。</p>
+    <div id="bulk"><button type="button" id="selAll">この曜日をすべて選択</button><button type="button" id="delSel" disabled>選んだ授業を削除</button></div>
+  </div>
+</section>
+
+<style>
+footer{margin-top:28px;color:var(--grey);font-size:13px}
+</style>
+<footer>大学のネットワークにつながっているときだけ出席できます。時間割はこの端末のこのブラウザにだけ保存されます。</footer>
+</main>
+
+<script>
+{
+  // ===== 設定 =====
+  // QRコードの中身と同じURLの形。最後に教室番号をつなげる
+  const BASE = 'https://attendance.is.chibatech.ac.jp/attendance/class_room/';
+  const KEY = 'timetable';            // 時間割を保存する場所の名前
+  const TERM_ID_KEY = 'termId';      // 時間割がどの学期のものか（例：2026後期）
+  const PREV_KEY = 'timetablePrev';  // 自動リセットで消した時間割の控え
+  const DAYS = ['月', '火', '水', '木', '金', '土'];
+  const MAX_PERIOD = 10;             // 1限〜10限まで選べる
+
+  // 番号だけではわかりにくい特別な教室（名前と番号の対応表）
+  const SPECIAL = [
+    { name: '食堂棟3階', room: '1332' },
+  ];
+  const nameOf = r => SPECIAL.find(s => s.room === r)?.name || '';
+
+  // 時限の表示：5と6 → "5-6限"、5と5 → "5限"
+  const periodText = it => !it.start ? '' : it.start === it.end ? `${it.start}限` : `${it.start}-${it.end}限`;
+
+  // ===== 学期 =====
+  // 表示：4〜8月は前期、9〜1月は後期、2〜3月は春休み
+  const termNow = () => {
+    const m = new Date().getMonth() + 1;
+    if (m >= 4 && m <= 8) return '前期';
+    if (m >= 9 || m === 1) return '後期';
+    return '春休み';
+  };
+  // 学期の名前。1月は前の年の後期、2〜3月（春休み）は次の前期として数える
+  const termId = (d = new Date()) => {
+    const m = d.getMonth() + 1, y = d.getFullYear();
+    if (m >= 9) return `${y}後期`;
+    if (m === 1) return `${y - 1}後期`;
+    return `${y}前期`;
+  };
+  const isBreak = () => [2, 3].includes(new Date().getMonth() + 1);
+
+  // ===== 画面の部品 =====
+  const $ = id => document.getElementById(id);
+  const room = $('room'), go = $('go'), addBtn = $('addBtn'), url = $('url'), msg = $('msg');
+  const panel = $('panel'), pday = $('pday'), pstart = $('pstart'), pend = $('pend'), pname = $('pname');
+  const days = $('days'), list = $('list'), empty = $('empty'), edit = $('edit');
+
+  // お知らせを出して、しばらくしたら消す
+  let flashTimer;
+  const flash = (text, ms = 4000) => {
+    msg.textContent = text;
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => { if (msg.textContent === text) msg.textContent = ''; }, ms);
+  };
+
+  // HTMLに入れる前に記号を無害化する（授業名に < などが入っても壊れないように）
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // ===== 保存データ =====
+  // 形：{ 0: [{room, start, end, name}], 1: [...], ... }  0=月 … 5=土
+  // 前のバージョンの "5-6限" という保存形式は、start / end の数字に変換して読む
+  const upgrade = it => {
+    if (it.start !== undefined) return it;
+    const m = /^(\d+)-(\d+)/.exec(it.period || '');
+    return { room: it.room, name: it.name || '', start: m ? +m[1] : 0, end: m ? +m[2] : 0 };
+  };
+  const fix = data => { data = data || {}; for (const d in data) data[d] = data[d].map(upgrade); return data; };
+
+  // 時間割はこのブラウザの中（localStorage）に保存する
+  const load = () => { try { return fix(JSON.parse(localStorage.getItem(KEY))); } catch { return {}; } };
+  const save = data => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(data));
+      localStorage.setItem(TERM_ID_KEY, termId());   // どの学期の時間割かも一緒に記録
+    } catch {}
+  };
+  const getPrev = () => { try { return JSON.parse(localStorage.getItem(PREV_KEY)); } catch { return null; } };
+  const setPrev = p => { try { p ? localStorage.setItem(PREV_KEY, JSON.stringify(p)) : localStorage.removeItem(PREV_KEY); } catch {} };
+
+  // 今日の曜日（日曜は月曜を表示）
+  const jsDay = new Date().getDay();          // 0=日,1=月…6=土
+  const today = jsDay === 0 ? -1 : jsDay - 1; // 0=月…5=土、日曜は -1
+  let current = today < 0 ? 0 : today;        // 今見ている曜日
+  let editing = false;
+
+  // ===== 自動リセットの取り消し =====
+  // 学期が変わって時間割が消えたときだけ「戻す」ボタンを出す
+  const undoTerm = $('undoTerm');
+  const drawTerm = () => { $('term').textContent = `・${termNow()}`; };
+  undoTerm.addEventListener('click', () => {
+    const prev = getPrev();
+    if (!prev) return;
+    save(prev.data || prev);
+    setPrev(null);
+    undoTerm.hidden = true;
+    drawList();
+    flash('前の学期の時間割に戻しました');
+  });
+
+  // 教室番号が「数字3〜6桁」かどうか
+  const valid = v => /^\d{3,6}$/.test(v);
+
+  // ===== 曜日タブ =====
+  const drawDays = () => {
+    days.innerHTML = DAYS.map((d, i) =>
+      `<button type="button" role="tab" data-i="${i}" aria-selected="${i === current}" class="${i === today ? 'today' : ''}">${d}</button>`
+    ).join('');
+  };
+  days.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    current = +b.dataset.i;
+    drawDays(); drawList();
+  });
+
+  // ===== 時間割リスト =====
+  // 編集中は各授業にチェックボックスを出し、選んだものをまとめて削除する
+  const selected = new Set();               // "曜日:番号" の形で選んだ授業を覚える
+  const bulkBox = $('bulkBox'), delSel = $('delSel');
+
+  const drawList = () => {
+    const items = load()[current] || [];
+    list.innerHTML = items.map((it, i) => {
+      const body = `<span class="p">${esc(periodText(it))}</span>
+          <span><span class="r">${esc(it.room)}</span><span class="n">${esc(it.name || nameOf(it.room) || '')}</span></span>`;
+      return editing
+        ? `<li><label><input type="checkbox" data-k="${current}:${i}" ${selected.has(`${current}:${i}`) ? 'checked' : ''}>${body}</label></li>`
+        : `<li><a href="${BASE + it.room}" target="_blank" rel="noopener">${body}</a></li>`;
+    }).join('');
+    empty.hidden = items.length > 0;
+    empty.textContent = `${DAYS[current]}曜日はまだ登録がありません。上で教室番号を入れて「＋ 時間割に登録」を押すと、ここに並びます。`;
+    bulkBox.hidden = !editing;
+    delSel.disabled = selected.size === 0;
+    delSel.textContent = selected.size ? `選んだ${selected.size}件を削除` : '選んだ授業を削除';
+  };
+
+  // 編集モードの切りかえ（終わるときは選んだものをリセット）
+  const setEditing = on => {
+    editing = on;
+    selected.clear();
+    edit.setAttribute('aria-pressed', String(on));
+    edit.textContent = on ? 'やめる' : '編集';
+    drawList();
+  };
+  edit.addEventListener('click', () => setEditing(!editing));
+
+  // チェックを入れたり外したりする
+  list.addEventListener('change', e => {
+    const k = e.target.dataset?.k;
+    if (!k) return;
+    e.target.checked ? selected.add(k) : selected.delete(k);
+    drawList();
+  });
+
+  // この曜日の授業をすべて選ぶ（全部選ばれていたら全部外す）
+  $('selAll').addEventListener('click', () => {
+    const keys = (load()[current] || []).map((_, i) => `${current}:${i}`);
+    const all = keys.length && keys.every(k => selected.has(k));
+    keys.forEach(k => all ? selected.delete(k) : selected.add(k));
+    drawList();
+  });
+
+  // 選んだ授業をまとめて削除して、編集モードを終わる
+  delSel.addEventListener('click', () => {
+    if (!selected.size) return;
+    const data = load();
+    const n = selected.size;
+    // 後ろの番号から消すと、前の番号がずれない
+    [...selected].map(k => k.split(':').map(Number))
+      .sort((a, b) => b[1] - a[1])
+      .forEach(([d, i]) => data[d]?.splice(i, 1));
+    save(data);
+    setEditing(false);
+    flash(`${n}件の授業を時間割から削除しました`);
+  });
+
+  // ===== 登録パネル =====
+  pday.innerHTML = DAYS.map((d, i) => `<option value="${i}">${d}曜日</option>`).join('');
+  const opts = Array.from({ length: MAX_PERIOD }, (_, i) => `<option value="${i + 1}">${i + 1}限</option>`).join('');
+  pstart.innerHTML = opts;
+  pend.innerHTML = opts;
+  // はじまりを変えたら、おわりは「はじまり+1」に合わせる（2コマ続きが多いので）
+  pstart.addEventListener('change', () => {
+    pend.value = String(Math.min(+pstart.value + 1, MAX_PERIOD));
+  });
+  // おわりがはじまりより前にならないように
+  pend.addEventListener('change', () => {
+    if (+pend.value < +pstart.value) pstart.value = pend.value;
+  });
+
+  // 前に入力した授業名を候補として出す（同じ教室で登録した名前を先に）
+  const fillNames = r => {
+    const all = Object.values(load()).flat();
+    const names = [...new Set([...all.filter(it => it.room === r), ...all].map(it => it.name).filter(Boolean))];
+    $('names').innerHTML = names.map(n => `<option value="${esc(n)}">`).join('');
+  };
+
+  // 登録パネルで登録する教室（入力欄を空にしても覚えておく）
+  let panelRoom = '';
+  const openPanel = r => {
+    panelRoom = r;
+    pday.value = String(current);
+    pstart.value = '1';
+    pend.value = '2';
+    pname.value = nameOf(r);
+    fillNames(r);
+    $('panelTitle').textContent = `${r} を時間割に登録`;
+    panel.hidden = false;
+    pstart.focus();
+  };
+  addBtn.addEventListener('click', () => openPanel(room.value));
+  $('cancel').addEventListener('click', () => { panel.hidden = true; });
+  $('save').addEventListener('click', () => {
+    if (!valid(panelRoom)) return;
+    const data = load();
+    const d = +pday.value;
+    const items = data[d] || [];
+    // 同じ曜日・同じはじまりの時限があれば上書き、なければ追加
+    const entry = { room: panelRoom, start: +pstart.value, end: +pend.value, name: pname.value.trim() };
+    const same = items.findIndex(it => it.start === entry.start);
+    if (same >= 0) items[same] = entry; else items.push(entry);
+    // 時限の順に並べる
+    items.sort((a, b) => a.start - b.start);
+    data[d] = items;
+    save(data);
+    panel.hidden = true;
+    current = d;
+    drawDays(); drawList();
+    // 登録が終わったら入力欄を空にして、次の番号を入れやすくする
+    room.value = '';
+    update();
+    flash(`${DAYS[d]}曜日の${periodText(entry)}に ${entry.room} を登録しました`);
+  });
+
+  // ===== 入力欄 =====
+  // 入力が変わるたびにリンク先を作り直す
+  const update = () => {
+    const v = room.value.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/\D/g, '');
+    if (v !== room.value) room.value = v;
+    const ok = valid(v);
+    go.href = ok ? BASE + v : '#';
+    go.setAttribute('aria-disabled', String(!ok));
+    go.target = ok ? '_blank' : '';
+    addBtn.disabled = !ok;
+    url.textContent = ok ? BASE + v + (nameOf(v) ? `（${nameOf(v)}）` : '') : '';
+    msg.textContent = v && !ok ? '3〜6桁の数字で入力してね' : '';
+  };
+  room.addEventListener('input', update);
+  go.rel = 'noopener';
+  go.addEventListener('click', () => {
+    const r = room.value;
+    // ページが開いたあとで入力欄を空にする（すぐ消すと飛び先まで消えてしまうので少し待つ）
+    setTimeout(() => { room.value = ''; update(); }, 0);
+    // 開いた教室が今日の時間割になければ、登録をすすめる
+    const items = today >= 0 ? (load()[today] || []) : [];
+    if (today >= 0 && !items.some(it => it.room === r)) {
+      current = today; drawDays(); drawList();
+      setTimeout(() => openPanel(r), 300);
+    }
+  });
+  // Enterキーでも開けるように
+  $('f').addEventListener('submit', e => { e.preventDefault(); if (valid(room.value)) go.click(); });
+
+  // ===== 特別な教室（入力欄の下に候補として出す） =====
+  const chips = $('chips');
+  chips.innerHTML = '<span>候補：</span>' + SPECIAL.map(s =>
+    `<button type="button" data-r="${s.room}">${s.name}<small>${s.room}</small></button>`).join('');
+  // 押すと入力欄にその番号が入る
+  chips.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    room.value = b.dataset.r;
+    update();
+  });
+
+  // ===== 学期が変わっていたら自動でリセット =====
+  // 春休み（2〜3月）は後期の時間割をそのまま残し、4月になったら消す
+  const autoReset = (() => {
+    let saved;
+    try { saved = localStorage.getItem(TERM_ID_KEY); } catch { return; }
+    const now = termId();
+    if (!saved) {                       // 初めて：今の学期として記録するだけ
+      if (Object.keys(load()).length) save(load());
+      return;
+    }
+    if (saved === now || isBreak()) return;
+    const data = load();
+    const hasAny = Object.values(data).some(list => list.length);
+    if (hasAny) setPrev(data);          // 念のため、消す前の時間割を取っておく
+    save({});
+    return hasAny;
+  })();
+
+  update();
+  drawTerm();
+  drawDays();
+  drawList();
+  if (autoReset) {
+    flash(`${termNow()}が始まったので、前の学期の時間割をリセットしました`, 15000);
+    undoTerm.hidden = false;
+    setTimeout(() => { undoTerm.hidden = true; }, 15000);
+  }
+}
+</script>
+</body>
+</html>
